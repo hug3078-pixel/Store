@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Inventory — Market Store{% endblock %}
+{% block page_title %}Storage / Inventory{% endblock %}
+
+{% block topbar_actions %}
+<form class="search-box" method="get" style="width:260px;">
+  <input type="text" name="q" class="form-control" placeholder="Search products…" value="{{ q }}">
+  {% if filter_stock %}<input type="hidden" name="stock" value="{{ filter_stock }}">{% endif %}
+  <button class="btn btn-primary" type="submit">Go</button>
+</form>
+{% endblock %}
+
+{% block content %}
+{% if low_stock_items_nav %}
+<div class="low-stock-banner">
+  <div class="icon">⚠️</div>
+  <div class="text">
+    <strong>{{ low_count }} product(s) below threshold</strong> — refill soon to avoid stockouts
+  </div>
+</div>
+{% endif %}
+
+<div class="flex gap-2 mb-4">
+  <a href="?{% if q %}q={{ q }}&{% endif %}" class="btn btn-sm {% if not filter_stock %}btn-primary{% else %}btn-outline{% endif %}">All ({{ total_count }})</a>
+  <a href="?stock=low{% if q %}&q={{ q }}{% endif %}" class="btn btn-sm {% if filter_stock == 'low' %}btn-primary{% else %}btn-outline{% endif %}">Low stock ({{ low_count }})</a>
+  <a href="?stock=out{% if q %}&q={{ q }}{% endif %}" class="btn btn-sm {% if filter_stock == 'out' %}btn-primary{% else %}btn-outline{% endif %}">Out of stock</a>
+  <a href="?stock=ok{% if q %}&q={{ q }}{% endif %}" class="btn btn-sm {% if filter_stock == 'ok' %}btn-primary{% else %}btn-outline{% endif %}">In stock</a>
+</div>
+
+<div class="inv-layout">
+  <div class="card">
+    <div class="card-body" style="padding:0;">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Barcode</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr style="cursor:pointer;" onclick="location.href='?id={{ item.pk }}{% if q %}&q={{ q }}{% endif %}{% if filter_stock %}&stock={{ filter_stock }}{% endif %}'">
+            <td class="font-bold">{{ item.name }}</td>
+            <td class="text-muted text-sm">{{ item.barcode }}</td>
+            <td>{{ item.price }}</td>
+            <td class="font-bold">{{ item.amount }}</td>
+            <td>
+              {% if item.amount == 0 %}
+              <span class="badge badge-out">Out</span>
+              {% elif item.is_low_stock %}
+              <span class="badge badge-low">Low</span>
+              {% else %}
+              <span class="badge badge-ok">OK</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5"><div class="empty">No products found</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="position:sticky; top:80px;">
+    {% if selected %}
+    <div class="card-header"><h2>{{ selected.name }}</h2></div>
+    <div class="card-body">
+      <div style="height:160px; background:linear-gradient(135deg,#f1f5f9,#eef2ff); border-radius:12px; display:grid; place-items:center; margin-bottom:16px; overflow:hidden;">
+        {% if selected.image %}
+        <img src="{{ selected.image.url }}" style="width:100%; height:100%; object-fit:cover;" alt="">
+        {% else %}
+        <span style="font-size:40px; opacity:.3;">📦</span>
+        {% endif %}
+      </div>
+      <div class="text-sm text-muted mb-4">
+        <div style="margin-bottom:4px;"><strong>Barcode:</strong> {{ selected.barcode }}</div>
+        <div style="margin-bottom:4px;"><strong>Price:</strong> {{ selected.price }}</div>
+        <div><strong>Current stock:</strong> <span class="font-bold" style="font-size:20px; color:var(--primary);">{{ selected.amount }}</span></div>
+        {% if selected.description %}<div class="mt-2">{{ selected.description }}</div>{% endif %}
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--line); margin:16px 0;">
+
+      <h3 style="font-size:13px; font-weight:600; margin-bottom:10px;">Adjust Stock</h3>
+      <form method="post" action="{% url 'inventory_adjust' selected.pk %}">
+        {% csrf_token %}
+        <div class="form-group">
+          <label>Quantity</label>
+          <input type="number" name="delta" class="form-control" value="1" min="0" required>
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" name="action" value="add" class="btn btn-success btn-sm" style="flex:1;">+ Add</button>
+          <button type="submit" name="action" value="remove" class="btn btn-danger btn-sm" style="flex:1;">− Remove</button>
+          <button type="submit" name="action" value="set" class="btn btn-outline btn-sm" style="flex:1;">Set exact</button>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="empty" style="min-height:300px; display:grid; place-items:center;">
+      <div>
+        <div style="font-size:36px; opacity:.3; margin-bottom:8px;">📋</div>
+        Select a product to view details<br>and adjust stock
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

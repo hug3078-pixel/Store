@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Market Store{% endblock %}
+{% block page_title %}My Dashboard{% endblock %}
+
+{% block content %}
+{% if low_stock_items_nav %}
+<div class="low-stock-banner">
+  <div class="icon">⚠️</div>
+  <div class="text">
+    <strong>Stock alert:</strong>
+    {% for item in low_stock_items_nav|slice:":6" %}
+      {{ item.name }} ({{ item.amount }}){% if not forloop.last %}, {% endif %}
+    {% endfor %}
+    {% if low_stock_items_nav|length > 6 %}…{% endif %}
+  </div>
+  <a href="{% url 'inventory' %}?stock=low" class="btn btn-sm btn-outline">Refill now</a>
+</div>
+{% endif %}
+
+<!-- Overview -->
+<div class="stats-grid">
+  <div class="stat-card blue">
+    <div class="icon">💰</div>
+    <div class="label">Today Revenue</div>
+    <div class="value">{{ today_stats.revenue|floatformat:2 }}</div>
+    <div class="sub">{{ today_stats.count }} sales · {{ today_stats.items_sold }} items</div>
+  </div>
+  <div class="stat-card green">
+    <div class="icon">📈</div>
+    <div class="label">This Week</div>
+    <div class="value">{{ week_stats.revenue|floatformat:2 }}</div>
+    <div class="sub">{{ week_stats.count }} sales · {{ week_stats.items_sold }} items</div>
+  </div>
+  <div class="stat-card orange">
+    <div class="icon">📅</div>
+    <div class="label">This Month</div>
+    <div class="value">{{ month_stats.revenue|floatformat:2 }}</div>
+    <div class="sub">{{ month_stats.count }} sales · {{ month_stats.items_sold }} items</div>
+  </div>
+  <div class="stat-card">
+    <div class="icon">🏆</div>
+    <div class="label">All Time</div>
+    <div class="value">{{ all_stats.revenue|floatformat:2 }}</div>
+    <div class="sub">{{ all_stats.count }} sales · {{ all_stats.items_sold }} items</div>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="icon">📦</div>
+    <div class="label">Products</div>
+    <div class="value">{{ total_products }}</div>
+    <div class="sub">{{ total_stock }} units in stock</div>
+  </div>
+  <div class="stat-card orange">
+    <div class="icon">⚠️</div>
+    <div class="label">Low Stock</div>
+    <div class="value">{{ low_stock }}</div>
+    <div class="sub">Need restock</div>
+  </div>
+  <div class="stat-card red">
+    <div class="icon">🚫</div>
+    <div class="label">Out of Stock</div>
+    <div class="value">{{ out_of_stock }}</div>
+    <div class="sub">Unavailable</div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="grid-2 mb-4">
+  <div class="card">
+    <div class="card-header">
+      <h2>Sales Analytics</h2>
+      <div class="tabs" style="margin:0; min-width:180px;">
+        <button class="tab active" type="button" onclick="showChart('day')" id="tab-day">Day</button>
+        <button class="tab" type="button" onclick="showChart('week')" id="tab-week">Week</button>
+        <button class="tab" type="button" onclick="showChart('month')" id="tab-month">Month</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-wrap">
+        <canvas id="revenueChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Top Selling Products</h2></div>
+    <div class="card-body" style="padding:0;">
+      {% if top_products %}
+      <table>
+        <thead><tr><th>Product</th><th>Sold</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {% for p in top_products %}
+          <tr>
+            <td class="font-bold">{{ p.item__name }}</td>
+            <td>{{ p.sold }}</td>
+            <td>{{ p.revenue|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No sales yet</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h2>Recent Sales</h2></div>
+    <div class="card-body" style="padding:0;">
+      {% if recent_sales %}
+      <table>
+        <thead><tr><th>Product</th><th>Qty</th><th>Total</th><th>Time</th></tr></thead>
+        <tbody>
+          {% for s in recent_sales %}
+          <tr>
+            <td>{{ s.item.name|default:"—" }}</td>
+            <td>{{ s.quantity }}</td>
+            <td class="font-bold">{{ s.total_price }}</td>
+            <td class="text-muted text-sm">{{ s.sold_at|date:"d M H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No sales recorded</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Low Stock Alerts</h2>
+      <a href="{% url 'inventory' %}?stock=low" class="btn btn-sm btn-outline">View all</a>
+    </div>
+    <div class="card-body" style="padding:0;">
+      {% if low_stock_items %}
+      <table>
+        <thead><tr><th>Product</th><th>Stock</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for item in low_stock_items %}
+          <tr>
+            <td class="font-bold">{{ item.name }}</td>
+            <td>{{ item.amount }}</td>
+            <td>
+              {% if item.amount == 0 %}
+              <span class="badge badge-out">Out</span>
+              {% else %}
+              <span class="badge badge-low">Low</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">All products well stocked ✓</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const days = {{ chart_days_json|safe }};
+  const weeks = {{ chart_weeks_json|safe }};
+  const months = {{ chart_months_json|safe }};
+  let chart;
+
+  function build(labels, values, label) {
+    const ctx = document.getElementById('revenueChart').getContext('2d');
+    if (chart) chart.destroy();
+    const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+    gradient.addColorStop(0, 'rgba(99, 102, 241, 0.85)');
+    gradient.addColorStop(1, 'rgba(168, 85, 247, 0.4)');
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label,
+          data: values,
+          backgroundColor: gradient,
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+          x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+        },
+        animation: { duration: 600, easing: 'easeOutQuart' }
+      }
+    });
+  }
+
+  window.showChart = function(mode) {
+    document.querySelectorAll('.card-header .tab').forEach(t => t.classList.remove('active'));
+    const tab = document.getElementById('tab-' + mode);
+    if (tab) tab.classList.add('active');
+    if (mode === 'day') build(days.map(d => d.label), days.map(d => d.revenue), 'Daily');
+    else if (mode === 'week') build(weeks.map(d => d.label), weeks.map(d => d.revenue), 'Weekly');
+    else build(months.map(d => d.label), months.map(d => d.revenue), 'Monthly');
+  };
+
+  showChart('day');
+})();
+</script>
+{% endblock %}

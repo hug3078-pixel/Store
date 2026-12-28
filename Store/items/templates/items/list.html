@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Products — Market Store{% endblock %}
+{% block page_title %}Product Catalog{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-primary" type="button" onclick="document.getElementById('createModal').classList.add('open')">+ New Product</button>
+{% endblock %}
+
+{% block content %}
+<form class="search-box mb-4" method="get" style="max-width:360px;">
+  <input type="text" name="q" class="form-control" placeholder="Search by name or barcode…" value="{{ q }}">
+  <button class="btn btn-primary" type="submit">Search</button>
+</form>
+
+<div class="card">
+  <div class="card-body" style="padding:0;">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Barcode</th>
+          <th>Price</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="font-bold">{{ item.name }}</td>
+          <td class="text-muted text-sm">{{ item.barcode }}</td>
+          <td>{{ item.price }}</td>
+          <td>{{ item.amount }}</td>
+          <td>
+            {% if item.amount == 0 %}
+            <span class="badge badge-out">Out</span>
+            {% elif item.is_low_stock %}
+            <span class="badge badge-low">Low</span>
+            {% else %}
+            <span class="badge badge-ok">OK</span>
+            {% endif %}
+          </td>
+          <td>
+            <button class="btn btn-sm btn-outline" type="button"
+              data-id="{{ item.pk }}"
+              data-name="{{ item.name }}"
+              data-barcode="{{ item.barcode }}"
+              data-price="{{ item.price }}"
+              data-amount="{{ item.amount }}"
+              data-desc="{{ item.description }}"
+              data-category="{{ item.category }}"
+              onclick="openEdit(this)">Edit</button>
+            <form method="post" action="{% url 'product_delete' item.pk %}" style="display:inline;" onsubmit="return confirm('Delete this product?')">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6"><div class="empty">No products yet. Create your first one.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Create Modal -->
+<div class="modal-overlay" id="createModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>New Product</h3>
+      <button class="btn btn-sm btn-outline" type="button" onclick="document.getElementById('createModal').classList.remove('open')">✕</button>
+    </div>
+    <form method="post" action="{% url 'product_create' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="modal-body">
+        <div class="form-group"><label>Name *</label><input name="name" class="form-control" required></div>
+        <div class="form-group"><label>Barcode *</label><input name="barcode" class="form-control" required></div>
+        <div class="form-group"><label>Category</label><input name="category" class="form-control" placeholder="e.g. Drinks, Dairy, Snacks" value="General"></div>
+        <div class="grid-2">
+          <div class="form-group"><label>Price *</label><input name="price" type="number" step="0.01" min="0" class="form-control" value="0" required></div>
+          <div class="form-group"><label>Stock</label><input name="amount" type="number" min="0" class="form-control" value="0"></div>
+        </div>
+        <div class="form-group"><label>Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+        <div class="form-group"><label>Image</label><input name="image" type="file" accept="image/*" class="form-control"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('createModal').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit Product</h3>
+      <button class="btn btn-sm btn-outline" type="button" onclick="document.getElementById('editModal').classList.remove('open')">✕</button>
+    </div>
+    <form method="post" id="editForm" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="modal-body">
+        <div class="form-group"><label>Name *</label><input name="name" id="edit_name" class="form-control" required></div>
+        <div class="form-group"><label>Barcode *</label><input name="barcode" id="edit_barcode" class="form-control" required></div>
+        <div class="form-group"><label>Category</label><input name="category" id="edit_category" class="form-control" placeholder="e.g. Drinks, Dairy"></div>
+        <div class="grid-2">
+          <div class="form-group"><label>Price *</label><input name="price" id="edit_price" type="number" step="0.01" min="0" class="form-control" required></div>
+          <div class="form-group"><label>Stock</label><input name="amount" id="edit_amount" type="number" min="0" class="form-control"></div>
+        </div>
+        <div class="form-group"><label>Description</label><textarea name="description" id="edit_description" class="form-control" rows="2"></textarea></div>
+        <div class="form-group"><label>Image (leave empty to keep current)</label><input name="image" type="file" accept="image/*" class="form-control"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('editModal').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openEdit(btn) {
+  var form = document.getElementById('editForm');
+  form.action = '/products/edit/' + btn.getAttribute('data-id') + '/';
+  document.getElementById('edit_name').value = btn.getAttribute('data-name') || '';
+  document.getElementById('edit_barcode').value = btn.getAttribute('data-barcode') || '';
+  document.getElementById('edit_price').value = btn.getAttribute('data-price') || '0';
+  document.getElementById('edit_amount').value = btn.getAttribute('data-amount') || '0';
+  document.getElementById('edit_description').value = btn.getAttribute('data-desc') || '';
+  var cat = document.getElementById('edit_category');
+  if (cat) cat.value = btn.getAttribute('data-category') || 'General';
+  document.getElementById('editModal').classList.add('open');
+}
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(function(el) {
+  el.addEventListener('click', function(e) {
+    if (e.target === el) el.classList.remove('open');
+  });
+});
+</script>
+{% endblock %}
